@@ -1,0 +1,20 @@
+{
+    "source": {
+        "directories": ["src"]
+    },
+    "phpUnit": {
+        "customPath": "vendor/bin/pest"
+    },
+    "testFramework": "phpunit",
+    // Keep in sync with scripts/mutation.sh and the CI workflow (both use 100).
+    "minMsi": 100,
+    "minCoveredMsi": 100,
+    "threads": "max",
+    "mutators": {
+        "@default": true
+    },
+    "logs": {
+        "summary": "build/infection/infection-summary.json",
+        "json": "build/infection/infection.json"
+    }
+}
