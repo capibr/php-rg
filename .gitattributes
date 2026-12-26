@@ -1,0 +1,9 @@
+# Fica fora do zip que o Composer baixa do espelho no Packagist (git archive): os testes e as
+# ferramentas de desenvolvimento. O pacote leva só src/, composer.json, README.md e LICENSE.
+/.gitattributes export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/infection.json5 export-ignore
+/phpstan.neon export-ignore
+/phpunit.xml.dist export-ignore
+/scripts export-ignore
+/tests export-ignore

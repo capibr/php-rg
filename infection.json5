@@ -6,7 +6,7 @@
         "customPath": "vendor/bin/pest"
     },
     "testFramework": "phpunit",
-    // Keep in sync with scripts/mutation.sh and the CI workflow (both use 100).
+    // Mantenha igual a scripts/mutation.sh e ao workflow de CI (os dois usam 100).
     "minMsi": 100,
     "minCoveredMsi": 100,
     "threads": "max",

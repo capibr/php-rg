@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace Capibr\Rg;
 
 /**
- * What a valid number is, and whether its check digits were verified.
+ * O que é um número válido e se seus dígitos verificadores foram conferidos.
  *
- * Mirrors the TypeScript `RgInfo` shape for parity.
+ * Espelha o formato `RgInfo` do TypeScript, para paridade.
  *
  * @api
  */
 final readonly class RgInfo
 {
     /**
-     * @param 'rg'|'cin' $type 'cin' for a Carteira de Identidade Nacional (CPF number), 'rg' otherwise.
-     * @param string|null $uf The state passed as $uf, or null.
-     * @param bool $checked True when check digits were verified (a CIN, through the CPF rule).
-     *                      False for an RG: no state publishes a check-digit rule that could be
-     *                      confirmed in an official source, so only the shape is checked.
+     * @param 'rg'|'cin' $type 'cin' para a Carteira de Identidade Nacional (número de CPF); 'rg' nos demais casos.
+     * @param string|null $uf O estado informado em $uf, ou null.
+     * @param bool $checked True quando os dígitos verificadores foram conferidos (a CIN, pela regra do CPF).
+     *                      False para o RG: nenhum estado publica uma regra de dígito verificador que
+     *                      pudesse ser confirmada em fonte oficial, então só o formato é verificado.
      */
     public function __construct(
         public string $type,

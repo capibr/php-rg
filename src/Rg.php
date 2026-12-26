@@ -9,20 +9,22 @@ use Capibr\Core\Contracts\DocumentMeta;
 use Capibr\Core\Contracts\ReasonCode;
 use Capibr\Core\Contracts\ValidationResult;
 use Capibr\Core\Support\Random;
+use Capibr\Core\Support\Uf;
 use Capibr\Cpf\Cpf;
 
 /**
- * Validates the RG (carteira de identidade) number, and the Carteira de Identidade
- * Nacional (CIN), whose number is the CPF.
+ * Valida o número do RG (carteira de identidade) e da Carteira de Identidade Nacional
+ * (CIN), cujo número é o CPF.
  *
- * Each state numbers its own RGs (Lei 7.116/1983 leaves the number to the issuing body),
- * and no state publishes a check-digit rule that could be confirmed in an official
- * source. So an RG is checked for its shape only: digits, optionally ending in X, 5 to 14
- * characters once separators are dropped. With $cin the number is a CPF and its check
- * digits are verified (Decreto 10.977/2022, art. 3).
+ * Cada estado numera os próprios RGs (a Lei 7.116/1983 deixa o número com o órgão
+ * emissor), e nenhum estado publica uma regra de dígito verificador que pudesse ser
+ * confirmada em fonte oficial. Por isso o RG é verificado só pelo formato: dígitos,
+ * opcionalmente terminando em X, de 5 a 14 caracteres depois de removidos os separadores.
+ * Com $cin, o número é um CPF e seus dígitos verificadores são conferidos (Decreto
+ * 10.977/2022, art. 3º).
  *
- * Use it as an object (`(new Rg($value, uf: 'SP'))->validate()`, with allow and deny lists)
- * or through the static shortcuts, which mirror the TypeScript helpers:
+ * Use como objeto (`(new Rg($value, uf: 'SP'))->validate()`, com listas de permissão e de bloqueio)
+ * ou pelos atalhos estáticos, que espelham os auxiliares do TypeScript:
  *
  * | PHP                                     | TypeScript                    |
  * | --------------------------------------- | ----------------------------- |
@@ -37,67 +39,63 @@ use Capibr\Cpf\Cpf;
  */
 final class Rg extends AbstractValidatableDocument
 {
-    /** The 27 federative units. */
-    private const UFS = [
-        'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA',
-        'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO',
-    ];
-
     private readonly ?string $uf;
 
     private readonly bool $ufUnknown;
 
     /**
-     * @param string $value The number as typed, masked or not.
-     * @param string|null $uf The issuing state (UF abbreviation, any case, ASCII whitespace
-     *                        allowed). Echoed back in meta; a value that names no state
-     *                        makes the number unknown_uf.
-     * @param bool $cin Read the number as a Carteira de Identidade Nacional (a CPF).
+     * @param string $value O número como foi digitado, com ou sem máscara.
+     * @param string|null $uf O estado emissor: a sigla da UF em qualquer caixa (só as letras
+     *                        ASCII), com o que trim() remove permitido nas pontas (' sp ') e
+     *                        nenhum outro espaço ('S P' não é estado), lida por
+     *                        {@see Uf::normalize()}. Volta no meta; um valor que não nomeia
+     *                        nenhum estado torna o número unknown_uf.
+     * @param bool $cin Lê o número como Carteira de Identidade Nacional (um CPF).
      */
     public function __construct(string $value, ?string $uf = null, private readonly bool $cin = false)
     {
         parent::__construct($value);
-        $given = $uf === null ? null : strtoupper(preg_replace('/[\x09-\x0D\x20]/', '', $uf) ?? '');
-        $this->ufUnknown = $given !== null && !in_array($given, self::UFS, true);
-        $this->uf = $this->ufUnknown ? null : $given;
+        $this->uf = $uf === null ? null : Uf::normalize($uf);
+        $this->ufUnknown = $uf !== null && $this->uf === null;
     }
 
-    /** Validates $value and returns the rich result (valid, reason, normalized, meta). */
+    /** Valida $value e devolve o resultado completo (valid, reason, normalized, meta). */
     public static function validateValue(string $value, ?string $uf = null, bool $cin = false): ValidationResult
     {
         return (new self($value, $uf, $cin))->validate();
     }
 
-    /** True when $value is a valid RG (or CIN, with $cin), masked or not. */
+    /** True quando $value é um RG válido (ou CIN, com $cin), com ou sem máscara. */
     public static function isValidValue(string $value, ?string $uf = null, bool $cin = false): bool
     {
         return (new self($value, $uf, $cin))->isValid();
     }
 
-    /** Kind, state and whether check digits were verified, or null when not valid. */
+    /** Tipo, estado e se os dígitos verificadores foram conferidos, ou null quando não é válido. */
     public static function infoValue(string $value, ?string $uf = null, bool $cin = false): ?RgInfo
     {
         return (new self($value, $uf, $cin))->info();
     }
 
-    /** A CIN gets the CPF mask; an RG is returned without separators (there is no national mask). */
+    /** A CIN recebe a máscara do CPF; o RG volta sem separadores (não há máscara nacional). */
     public static function formatValue(string $value, ?string $uf = null, bool $cin = false): string
     {
         return (new self($value, $uf, $cin))->format();
     }
 
-    /** Removes the separators (a CIN keeps digits only; an RG keeps digits, letters and the rest). */
+    /** Remove os separadores (a CIN fica só com dígitos; o RG mantém dígitos, letras e o resto). */
     public static function stripValue(string $value, ?string $uf = null, bool $cin = false): string
     {
         return (new self($value, $uf, $cin))->strip();
     }
 
     /**
-     * Generates a number for test data: a CPF when $cin is true, otherwise 9 random digits
-     * (an RG's shape; no state's check digit is computed, as none could be confirmed).
+     * Gera um número para dados de teste: um CPF quando $cin é true; senão, 9 dígitos
+     * sorteados (o formato de um RG; nenhum dígito verificador estadual é calculado, já
+     * que nenhum pôde ser confirmado).
      *
-     * @param bool $cin Generate a CIN (a valid CPF).
-     * @param bool $formatted When true, a CIN comes masked as a CPF (000.000.000-00).
+     * @param bool $cin Gera uma CIN (um CPF válido).
+     * @param bool $formatted Quando true, a CIN vem com a máscara do CPF (000.000.000-00).
      */
     public static function generate(bool $cin = false, bool $formatted = false): string
     {
@@ -105,8 +103,8 @@ final class Rg extends AbstractValidatableDocument
     }
 
     /**
-     * Kind, state and whether check digits were verified, for a valid number; null when it
-     * is not valid or was accepted by the allow list only.
+     * Tipo, estado e se os dígitos verificadores foram conferidos, para um número válido;
+     * null quando não é válido ou foi aceito só pela lista de permissão.
      */
     public function info(): ?RgInfo
     {
@@ -121,9 +119,9 @@ final class Rg extends AbstractValidatableDocument
     }
 
     /**
-     * A CIN keeps the CPF's digits only. An RG drops ASCII whitespace, dots, hyphens and
-     * slashes and uppercases ASCII letters; any other character is kept, so that validation
-     * reports it as invalid_format.
+     * A CIN fica só com os dígitos do CPF. O RG perde os espaços em branco ASCII, pontos,
+     * hífens e barras e tem as letras ASCII postas em maiúsculas; qualquer outro caractere é
+     * mantido, para que a validação o aponte como invalid_format.
      */
     protected function sanitize(string $value): string
     {
@@ -142,19 +140,19 @@ final class Rg extends AbstractValidatableDocument
         return $this->ufUnknown ? ReasonCode::UnknownUf : null;
     }
 
-    /** The state passed in, and the kind of number ('rg' or 'cin'). */
+    /** O estado informado e o tipo de número ('rg' ou 'cin'). */
     protected function extractMeta(string $normalized): DocumentMeta
     {
         return new DocumentMeta(uf: $this->uf, type: $this->cin ? 'cin' : 'rg');
     }
 
-    /** A CIN takes the CPF mask (000.000.000-00); an RG has no national mask. */
+    /** A CIN recebe a máscara do CPF (000.000.000-00); o RG não tem máscara nacional. */
     protected function mask(string $stripped): string
     {
         return $this->cin ? Cpf::formatValue($stripped) : $stripped;
     }
 
-    /** Digits, optionally ending in X, 5 to 14 characters. */
+    /** Dígitos, opcionalmente terminando em X, de 5 a 14 caracteres. */
     private function shapeReason(): ?ReasonCode
     {
         $value = $this->sanitize($this->raw());

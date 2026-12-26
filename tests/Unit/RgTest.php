@@ -62,14 +62,21 @@ describe('RG shape', function () {
 });
 
 describe('RG issuing state', function () {
-    it('accepts the 27 UFs in any case, with ASCII whitespace, and echoes them in meta', function () {
+    it('accepts the 27 UFs in any case, trimmed as trim() does, and echoes them in meta', function () {
         foreach (explode(' ', 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO') as $uf) {
             expect(Rg::validateValue('123456789', $uf)->meta?->uf)->toBe($uf)
                 ->and(Rg::validateValue('123456789', strtolower($uf))->meta?->uf)->toBe($uf);
         }
-        foreach (["\t", "\n", "\v", "\f", "\r", ' '] as $sep) {
-            expect(Rg::infoValue('123456789', "{$sep}s{$sep}p{$sep}")?->uf)->toBe('SP');
+        foreach (["\t", "\n", "\v", "\0", "\r", ' '] as $sep) {
+            expect(Rg::infoValue('123456789', "{$sep}sp{$sep}")?->uf)->toBe('SP');
         }
+    });
+
+    it('reports inner whitespace and the form feed as unknown_uf', function () {
+        foreach (["\t", "\n", "\v", "\f", "\r", ' '] as $sep) {
+            expect(rgReason('123456789', "s{$sep}p"))->toBe('unknown_uf');
+        }
+        expect(rgReason('123456789', "\fsp"))->toBe('unknown_uf');
     });
 
     it('reports a value that names no state as unknown_uf, after the shape', function () {

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# scripts/mutation.sh: run Infection mutation tests with Pest coverage.
+# scripts/mutation.sh: roda os testes de mutação do Infection com a cobertura do Pest.
 #
-# Pest uses an internal P\ namespace for test class FQNs in coverage XML,
-# but JUnit XML reports use the file-based Tests\ namespace.
-# This script patches the JUnit XML before passing it to Infection so both
-# formats are aligned and Infection can map source files to test files.
+# O Pest usa um namespace interno P\ nos FQNs das classes de teste do XML de cobertura,
+# mas o relatório JUnit usa o namespace Tests\ tirado do arquivo. Este script corrige o
+# XML do JUnit antes de passá-lo ao Infection, para que os dois formatos batam e o
+# Infection consiga ligar cada arquivo de código aos seus testes.
 
 set -euo pipefail
 
